@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Threads 收藏庫">
+    <title>Threads 收藏庫</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cream: '#FAF8F5',
+                        terracotta: {
+                            DEFAULT: '#D97757',
+                            hover: '#C56444',
+                            light: '#FBF0EC',
+                            border: '#F2D5CA'
+                        },
+                        beige: {
+                            DEFAULT: '#F3EDE4',
+                            hover: '#E8DFD3',
+                            text: '#6B5B4E'
+                        },
+                        ink: {
+                            DEFAULT: '#2D2620',
+                            muted: '#7A6F66',
+                            subtle: '#A3988E'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FAF8F5;
+            color: #2D2620;
+            -webkit-tap-highlight-color: transparent;
+            padding-bottom: calc(env(safe-area-inset-bottom) + 5.5rem);
+        }
+
+        /* 隱藏橫向捲動條但保留捲動功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 安全區域底部間距 */
+        .safe-bottom-fab {
+            bottom: calc(env(safe-area-inset-bottom) + 1.25rem);
+        }
+
+        /* 彈窗動畫 */
+        .modal-backdrop {
+            transition: opacity 0.2s ease-out;
+        }
+        .modal-panel {
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease-out;
+        }
+        .modal-hidden {
+            pointer-events: none;
+            opacity: 0;
+        }
+        .modal-hidden .modal-panel {
+            transform: translateY(16px) scale(0.98);
+            opacity: 0;
+        }
+
+        /* 子分類展開動畫 */
+        .subcat-wrapper {
+            transition: max-height 0.25s ease, opacity 0.2s ease, margin 0.2s ease;
+            overflow: hidden;
+        }
+        .subcat-collapsed {
+            max-height: 0;
+            opacity: 0;
+            margin-top: 0 !important;
+        }
+        .subcat-expanded {
+            max-height: 60px;
+            opacity: 1;
+        }
+
+        /* 防止 iOS Safari 輸入框自動放大 */
+        input, select, textarea {
+            font-size: 16px !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-terracotta-light selection:text-terracotta">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-30 bg-cream/95 backdrop-blur-md border-b border-stone-200/70 pt-[env(safe-area-inset-top)]">
+        <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <!-- 左側品牌標誌與標題 -->
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-terracotta text-white flex items-center justify-center font-bold text-xl shadow-sm shrink-0 select-none">
+                    @
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-lg font-bold text-ink leading-tight truncate">Threads 收藏庫</h1>
+                    <p class="text-xs text-ink-muted truncate">隨時珍藏好貼文與靈感</p>
+                </div>
+            </div>
+
+            <!-- 右側備份與還原按鈕 -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btnBackup" type="button" class="px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs font-medium text-ink hover:bg-stone-50 active:scale-95 transition flex items-center gap-1 shadow-xs">
+                    <svg class="w-3.5 h-3.5 text-terracotta" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    備份
+                </button>
+                <button id="btnRestore" type="button" class="px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs font-medium text-ink hover:bg-stone-50 active:scale-95 transition flex items-center gap-1 shadow-xs">
+                    <svg class="w-3.5 h-3.5 text-terracotta" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    還原
+                </button>
+                <input type="file" id="restoreFileInput" accept=".json" class="hidden">
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="max-w-2xl mx-auto px-4 pt-4 space-y-4">
+
+        <!-- 搜尋列 -->
+        <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                <svg class="w-4.5 h-4.5 text-ink-subtle" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+            </div>
+            <input type="text" id="searchInput" placeholder="搜尋標題、影片介紹、作者、標籤或分類..."
+                class="w-full pl-10 pr-10 py-2.5 bg-white border border-stone-200/90 rounded-2xl text-ink placeholder-ink-subtle shadow-xs focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/15 transition">
+            <button id="btnClearSearch" type="button" aria-label="清除搜尋"
+                class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-ink-subtle hover:text-ink transition">
+                <span class="w-5 h-5 rounded-full bg-stone-200/80 flex items-center justify-center text-xs font-bold">✕</span>
+            </button>
+        </div>
+
+        <!-- 主分類與子分類導覽 -->
+        <section class="space-y-2">
+            <!-- 主分類橫向捲動列 -->
+            <div id="mainCategoryBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                <!-- 由 JS 動態產生 -->
+            </div>
+
+            <!-- 子分類橫向捲動列 (當選中的主分類有子分類時顯示) -->
+            <div id="subCategoryWrapper" class="subcat-wrapper subcat-collapsed">
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 pl-1 border-l-2 border-terracotta/40" id="subCategoryBar">
+                    <!-- 由 JS 動態產生 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 狀態列與排序 -->
+        <div class="flex items-center justify-between text-xs text-ink-muted pt-1">
+            <span id="statusCount">顯示 0 筆 (總計 0 筆)</span>
+            <div class="relative flex items-center">
+                <select id="sortSelect" aria-label="排序方式"
+                    class="appearance-none bg-transparent pr-5 py-1 text-xs font-medium text-ink-muted focus:outline-none cursor-pointer">
+                    <option value="pinned_newest">置頂優先・最新</option>
+                    <option value="newest">最新優先</option>
+                    <option value="oldest">最舊優先</option>
+                </select>
+                <svg class="w-3.5 h-3.5 text-ink-subtle pointer-events-none -ml-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                </svg>
+            </div>
+        </div>
+
+        <!-- 收藏卡片清單 -->
+        <div id="bookmarkList" class="space-y-3 pb-4">
+            <!-- 由 JS 動態產生 -->
+        </div>
+
+    </main>
+
+    <!-- 右下角浮動新增按鈕 -->
+    <button id="btnAddBookmark" type="button"
+        class="fixed right-4 safe-bottom-fab z-30 px-5 py-3.5 rounded-full bg-terracotta hover:bg-terracotta-hover active:scale-95 text-white font-semibold text-sm shadow-lg shadow-terracotta/30 flex items-center gap-1.5 transition">
+        <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+        新增收藏
+    </button>
+
+    <!-- ================= 新增 / 編輯收藏彈窗 ================= -->
+    <div id="bookmarkModal" class="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop modal-hidden">
+        <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] flex flex-col modal-panel overflow-hidden">
+            <!-- 彈窗標題 -->
+            <div class="px-5 py-4 border-b border-stone-100 flex items-center justify-between shrink-0">
+                <h2 id="bookmarkModalTitle" class="text-base font-bold text-ink">新增收藏</h2>
+                <button type="button" onclick="closeBookmarkModal()" class="w-8 h-8 rounded-full bg-stone-100 text-ink-muted hover:bg-stone-200 flex items-center justify-center transition">✕</button>
+            </div>
+
+            <!-- 表單內容 -->
+            <form id="bookmarkForm" class="p-5 space-y-4 overflow-y-auto flex-1">
+                <input type="hidden" id="bmId">
+
+                <div>
+                    <label for="bmUrl" class="block text-xs font-semibold text-ink-muted mb-1">貼文網址 (URL)</label>
+                    <input type="url" id="bmUrl" placeholder="https://www.threads.net/..."
+                        class="w-full px-3.5 py-2.5 bg-cream/60 border border-stone-200 rounded-xl text-ink focus:outline-none focus:bg-white focus:border-terracotta transition">
+                </div>
+
+                <div>
+                    <label for="bmNotes" class="block text-xs font-semibold text-ink-muted mb-1">內容 / 影片簡單介紹</label>
+                    <textarea id="bmNotes" rows="3" placeholder="貼上影片簡介、貼文內容或自己的筆記，可直接用來自動產生標題..."
+                        class="w-full px-3.5 py-2.5 bg-cream/60 border border-stone-200 rounded-xl text-ink focus:outline-none focus:bg-white focus:border-terracotta transition resize-none"></textarea>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <label for="bmTitle" class="block text-xs font-semibold text-ink-muted">標題 <span class="font-normal text-ink-subtle">(選填，留空將自動擷取)</span></label>
+                        <button type="button" id="btnAutoTitle"
+                            class="px-2.5 py-1 rounded-lg bg-terracotta-light hover:bg-terracotta/20 text-terracotta border border-terracotta-border text-xs font-semibold flex items-center gap-1 active:scale-95 transition shrink-0">
+                            ✨ 自動產生標題
+                        </button>
+                    </div>
+                    <input type="text" id="bmTitle" placeholder="點上方「✨ 自動產生標題」或自行輸入"
+                        class="w-full px-3.5 py-2.5 bg-cream/60 border border-stone-200 rounded-xl text-ink focus:outline-none focus:bg-white focus:border-terracotta transition">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="bmAuthor" class="block text-xs font-semibold text-ink-muted mb-1">作者 (選填)</label>
+                        <input type="text" id="bmAuthor" placeholder="@username"
+                            class="w-full px-3.5 py-2.5 bg-cream/60 border border-stone-200 rounded-xl text-ink focus:outline-none focus:bg-white focus:border-terracotta transition">
+                    </div>
+
+                    <div>
+                        <label for="bmCategory" class="block text-xs font-semibold text-ink-muted mb-1">主分類</label>
+                        <select id="bmCategory"
+                            class="w-full px-3.5 py-2.5 bg-cream/60 border border-stone-200 rounded-xl text-ink focus:outline-none focus:bg-white focus:border-terracotta transition">
+                            <!-- 動態填入 -->
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 動態子分類欄位 -->
+                <div id="bmSubCategoryContainer" class="hidden">
+                    <label for="bmSubCategory" class="block text-xs font-semibold text-ink-muted mb-1">子分類</label>
+                    <select id="bmSubCategory"
+                        class="w-full px-3.5 py-2.5 bg-terracotta-light/50 border border-terracotta-border rounded-xl text-ink focus:outline-none focus:bg-white focus:border-terracotta transition">
+                        <!-- 動態填入 -->
+                    </select>
+                </div>
+
+                <div>
+                    <label for="bmTags" class="block text-xs font-semibold text-ink-muted mb-1">標籤 (以空白或逗號分隔)</label>
+                    <input type="text" id="bmTags" placeholder="例如：靈感 教學 可愛"
+                        class="w-full px-3.5 py-2.5 bg-cream/60 border border-stone-200 rounded-xl text-ink focus:outline-none focus:bg-white focus:border-terracotta transition">
+                </div>
+
+                <label class="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
+                    <input type="checkbox" id="bmPinned" class="w-4.5 h-4.5 rounded border-stone-300 text-terracotta focus:ring-terracotta accent-terracotta">
+                    <span class="text-sm font-medium text-ink">⭐ 打星置頂此收藏</span>
+                </label>
+
+                <!-- 底部按鈕 -->
+                <div class="pt-3 pb-[env(safe-area-inset-bottom)] flex items-center gap-2.5">
+                    <button type="button" onclick="closeBookmarkModal()"
+                        class="flex-1 py-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-ink font-medium text-sm transition">
+                        取消
+                    </button>
+                    <button type="submit"
+                        class="flex-1 py-3 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm shadow-sm transition">
+                        儲存收藏
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= 管理目錄彈窗 ================= -->
+    <div id="categoryModal" class="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop modal-hidden">
+        <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88vh] flex flex-col modal-panel overflow-hidden">
+            <!-- 彈窗標題 -->
+            <div class="px-5 py-4 border-b border-stone-100 flex items-center justify-between shrink-0">
+                <div>
+                    <h2 class="text-base font-bold text-ink">⚙️ 管理目錄與子分類</h2>
+                    <p class="text-xs text-ink-muted mt-0.5">新增、重新命名或刪除分類，變更會自動同步</p>
+                </div>
+                <button type="button" onclick="closeCategoryModal()" class="w-8 h-8 rounded-full bg-stone-100 text-ink-muted hover:bg-stone-200 flex items-center justify-center transition">✕</button>
+            </div>
+
+            <!-- 新增主分類區塊 -->
+            <div class="px-5 py-3.5 bg-cream/80 border-b border-stone-100 shrink-0">
+                <form id="addMainCatForm" class="flex gap-2">
+                    <input type="text" id="newMainCatInput" placeholder="輸入新的主分類名稱..."
+                        class="flex-1 px-3.5 py-2 bg-white border border-stone-200 rounded-xl text-sm text-ink focus:outline-none focus:border-terracotta transition">
+                    <button type="submit"
+                        class="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white text-sm font-semibold shrink-0 transition">
+                        + 新增
+                    </button>
+                </form>
+            </div>
+
+            <!-- 現有目錄清單 -->
+            <div id="categoryManageList" class="p-5 space-y-3 overflow-y-auto flex-1 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+                <!-- 由 JS 動態產生 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 自訂確認 / 重新命名對話框 ================= -->
+    <div id="dialogModal" class="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4 modal-backdrop modal-hidden">
+        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-5 space-y-4 modal-panel">
+            <h3 id="dialogTitle" class="text-base font-bold text-ink">確認</h3>
+            <p id="dialogMessage" class="text-sm text-ink-muted leading-relaxed"></p>
+            <div id="dialogInputWrap" class="hidden">
+                <input type="text" id="dialogInput" class="w-full px-3.5 py-2.5 bg-cream/60 border border-stone-200 rounded-xl text-ink focus:outline-none focus:bg-white focus:border-terracotta">
+            </div>
+            <div class="flex items-center gap-2.5 pt-1">
+                <button type="button" id="dialogCancelBtn" class="flex-1 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-ink font-medium text-sm transition">取消</button>
+                <button type="button" id="dialogConfirmBtn" class="flex-1 py-2.5 rounded-xl bg-terracotta hover:bg-terracotta-hover text-white font-semibold text-sm transition">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 提示訊息 Toast -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-ink/90 text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-all duration-200 translate-y-[-8px]">
+        提示訊息
+    </div>
+
+    <script>
+        // ================= 預設資料與儲存鍵 =================
+        const STORAGE_KEYS = {
+            BOOKMARKS: 'threads_vault_bookmarks_v2',
+            CATEGORIES: 'threads_vault_categories_v2'
+        };
+
+        const DEFAULT_CATEGORIES = [
+            { id: 'cat_funny', name: '搞笑', subs: [] },
+            { id: 'cat_pet', name: '寵物', subs: [] },
+            { id: 'cat_future', name: '未來', subs: [] },
+            { id: 'cat_aivideo', name: 'AI影片', subs: ['BL', '其他'] }
+        ];
+
+        // ================= 應用程式狀態 =================
+        let categories = [];
+        let bookmarks = [];
+        let activeCategory = 'ALL';      // 'ALL', 'PINNED', 或主分類名稱
+        let activeSubCategory = 'ALL';   // 'ALL' 或子分類名稱
+        let searchQuery = '';
+        let sortBy = 'pinned_newest';
+        let toastTimer = null;
+
+        // ================= 初始化 =================
+        function init() {
+            loadData();
+            bindEvents();
+            renderAll();
+        }
+
+        function loadData() {
+            try {
+                const savedCats = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
+                categories = savedCats ? JSON.parse(savedCats) : JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+                if (!Array.isArray(categories) || categories.length === 0) {
+                    categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+                }
+            } catch (e) {
+                categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+            }
+
+            try {
+                const savedBms = localStorage.getItem(STORAGE_KEYS.BOOKMARKS);
+                bookmarks = savedBms ? JSON.parse(savedBms) : [];
+                if (!Array.isArray(bookmarks)) bookmarks = [];
+            } catch (e) {
+                bookmarks = [];
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
+            localStorage.setItem(STORAGE_KEYS.BOOKMARKS, JSON.stringify(bookmarks));
+        }
+
+        // ================= 智慧產生標題函式 =================
+        /**
+         * 從影片簡單介紹或內容中智慧擷取標題：
+         * 1. 移除網址與多餘空白
+         * 2. 優先取第一句（以換行或句末標點分隔）
+         * 3. 限制最多 18 個字，超過則加上「...」
+         */
+        function generateTitleFromText(rawText) {
+            if (!rawText) return '';
+            // 移除 http/https 網址
+            let cleaned = rawText.replace(/https?:\/\/\S+/gi, ' ').trim();
+            if (!cleaned) return '';
+
+            // 依換行先取第一段非空文字
+            const lines = cleaned.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            let firstPart = lines[0] || cleaned;
+
+            // 壓縮連續空白
+            firstPart = firstPart.replace(/\s+/g, ' ').trim();
+
+            // 嘗試取第一句（遇句號、驚嘆號、問號截斷）
+            const sentenceMatch = firstPart.match(/^[^。！？!?]+[。！？!?]?/);
+            let candidate = sentenceMatch ? sentenceMatch[0].trim() : firstPart;
+
+            // 移除開頭多餘符號
+            candidate = candidate.replace(/^[\s\-•·▪︎#]+/, '').trim();
+            if (!candidate) candidate = firstPart;
+
+            // 限制長度為 18 字（使用 Array.from 避免切斷 emoji）
+            const chars = Array.from(candidate);
+            const maxLen = 18;
+            if (chars.length > maxLen) {
+                return chars.slice(0, maxLen).join('') + '...';
+            }
+            return candidate;
+        }
+
+        // ================= 事件綁定 =================
+        function bindEvents() {
+            // 搜尋框
+            const searchInput = document.getElementById('searchInput');
+            const btnClearSearch = document.getElementById('btnClearSearch');
+            searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value.trim();
+                btnClearSearch.classList.toggle('hidden', !searchQuery);
+                renderBookmarks();
+            });
+            btnClearSearch.addEventListener('click', () => {
+                searchInput.value = '';
+                searchQuery = '';
+                btnClearSearch.classList.add('hidden');
+                searchInput.focus();
+                renderBookmarks();
+            });
+
+            // 排序
+            document.getElementById('sortSelect').addEventListener('change', (e) => {
+                sortBy = e.target.value;
+                renderBookmarks();
+            });
+
+            // 新增收藏按鈕
+            document.getElementById('btnAddBookmark').addEventListener('click', () => openBookmarkModal());
+
+            // ✨ 自動產生標題按鈕
+            document.getElementById('btnAutoTitle').addEventListener('click', () => {
+                const notes = document.getElementById('bmNotes').value;
+                const generated = generateTitleFromText(notes);
+                if (!generated) {
+                    showToast('請先在「內容 / 影片簡單介紹」貼上文字喔');
+                    document.getElementById('bmNotes').focus();
+                    return;
+                }
+                const titleInput = document.getElementById('bmTitle');
+                titleInput.value = generated;
+                titleInput.focus();
+                showToast('已自動產生標題 ✨');
+            });
+
+            // 收藏表單送出
+            document.getElementById('bookmarkForm').addEventListener('submit', handleBookmarkSubmit);
+
+            // 主分類切換時更新表單中的子分類選單
+            document.getElementById('bmCategory').addEventListener('change', (e) => {
+                populateFormSubCategories(e.target.value, '');
+            });
+
+            // 新增主分類表單
+            document.getElementById('addMainCatForm').addEventListener('submit', handleAddMainCategory);
+
+            // 備份與還原
+            document.getElementById('btnBackup').addEventListener('click', exportBackup);
+            document.getElementById('btnRestore').addEventListener('click', () => {
+                document.getElementById('restoreFileInput').click();
+            });
+            document.getElementById('restoreFileInput').addEventListener('change', handleRestoreFile);
+
+            // 點擊彈窗背景關閉
+            ['bookmarkModal', 'categoryModal'].forEach(id => {
+                document.getElementById(id).addEventListener('click', (e) => {
+                    if (e.target.id === id) {
+                        if (id === 'bookmarkModal') closeBookmarkModal();
+                        if (id === 'categoryModal') closeCategoryModal();
+                    }
+                });
+            });
+        }
+
+        // ================= 畫面渲染 =================
+        function renderAll() {
+            renderCategoryBars();
+            renderBookmarks();
+        }
+
+        function renderCategoryBars() {
+            const mainBar = document.getElementById('mainCategoryBar');
+            const subWrapper = document.getElementById('subCategoryWrapper');
+            const subBar = document.getElementById('subCategoryBar');
+
+            // 檢查目前選中的主分類是否仍存在
+            if (activeCategory !== 'ALL' && activeCategory !== 'PINNED') {
+                const exists = categories.some(c => c.name === activeCategory);
+                if (!exists) {
+                    activeCategory = 'ALL';
+                    activeSubCategory = 'ALL';
+                }
+            }
+
+            let mainHtml = '';
+            const pillBase = 'px-3.5 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition active:scale-95 shrink-0 cursor-pointer select-none';
+            const pillActive = 'bg-terracotta text-white shadow-xs';
+            const pillInactive = 'bg-white border border-stone-200/90 text-ink-muted hover:bg-beige/60 hover:text-ink';
+
+            // 全部 & 置頂
+            mainHtml += `<button type="button" onclick="selectMainCategory('ALL')" class="${pillBase} ${activeCategory === 'ALL' ? pillActive : pillInactive}">全部</button>`;
+            mainHtml += `<button type="button" onclick="selectMainCategory('PINNED')" class="${pillBase} ${activeCategory === 'PINNED' ? pillActive : pillInactive}">⭐ 置頂</button>`;
+
+            // 使用者主分類
+            categories.forEach(cat => {
+                const isActive = activeCategory === cat.name;
+                const subHint = cat.subs && cat.subs.length > 0 ? `<span class="ml-1 text-[10px] opacity-75">▾</span>` : '';
+                mainHtml += `<button type="button" onclick="selectMainCategory('${escapeAttr(cat.name)}')" class="${pillBase} ${isActive ? pillActive : pillInactive}">${escapeHtml(cat.name)}${subHint}</button>`;
+            });
+
+            // 管理目錄按鈕
+            mainHtml += `<button type="button" onclick="openCategoryModal()" class="${pillBase} bg-beige text-beige-text hover:bg-beige-hover border border-stone-200/60">⚙️ 管理目錄</button>`;
+            mainBar.innerHTML = mainHtml;
+
+            // 子分類列處理
+            const currentCatObj = categories.find(c => c.name === activeCategory);
+            if (currentCatObj && currentCatObj.subs && currentCatObj.subs.length > 0) {
+                if (activeSubCategory !== 'ALL' && !currentCatObj.subs.includes(activeSubCategory)) {
+                    activeSubCategory = 'ALL';
+                }
+                const subPillBase = 'px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition active:scale-95 shrink-0 cursor-pointer select-none';
+                const subActive = 'bg-terracotta-light text-terracotta border border-terracotta-border font-semibold';
+                const subInactive = 'bg-white/80 text-ink-muted border border-stone-200/70 hover:bg-beige/50';
+
+                let subHtml = `<button type="button" onclick="selectSubCategory('ALL')" class="${subPillBase} ${activeSubCategory === 'ALL' ? subActive : subInactive}">全部 ${escapeHtml(currentCatObj.name)}</button>`;
+                currentCatObj.subs.forEach(sub => {
+                    const isSubActive = activeSubCategory === sub;
+                    subHtml += `<button type="button" onclick="selectSubCategory('${escapeAttr(sub)}')" class="${subPillBase} ${isSubActive ? subActive : subInactive}">${escapeHtml(sub)}</button>`;
+                });
+
+                subBar.innerHTML = subHtml;
+                subWrapper.classList.remove('subcat-collapsed');
+                subWrapper.classList.add('subcat-expanded');
+            } else {
+                activeSubCategory = 'ALL';
+                subWrapper.classList.remove('subcat-expanded');
+                subWrapper.classList.add('subcat-collapsed');
+            }
+        }
+
+        function selectMainCategory(catName) {
+            activeCategory = catName;
+            activeSubCategory = 'ALL';
+            renderCategoryBars();
+            renderBookmarks();
+        }
+
+        function selectSubCategory(subName) {
+            activeSubCategory = subName;
+            renderCategoryBars();
+            renderBookmarks();
+        }
+
+        function renderBookmarks() {
+            const listEl = document.getElementById('bookmarkList');
+            const countEl = document.getElementById('statusCount');
+
+            // 1. 篩選
+            const q = searchQuery.toLowerCase();
+            let filtered = bookmarks.filter(bm => {
+                if (activeCategory === 'PINNED' && !bm.pinned) return false;
+                if (activeCategory !== 'ALL' && activeCategory !== 'PINNED') {
+                    if (bm.category !== activeCategory) return false;
+                    if (activeSubCategory !== 'ALL' && bm.subCategory !== activeSubCategory) return false;
+                }
+
+                if (q) {
+                    const haystack = [
+                        bm.title,
+                        bm.notes,
+                        bm.author,
+                        bm.url,
+                        bm.category,
+                        bm.subCategory,
+                        ...(bm.tags || [])
+                    ].join(' ').toLowerCase();
+                    if (!haystack.includes(q)) return false;
+                }
+                return true;
+            });
+
+            // 2. 排序
+            filtered.sort((a, b) => {
+                if (sortBy === 'pinned_newest') {
+                    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+                    return b.createdAt - a.createdAt;
+                } else if (sortBy === 'newest') {
+                    return b.createdAt - a.createdAt;
+                } else {
+                    return a.createdAt - b.createdAt;
+                }
+            });
+
+            countEl.textContent = `顯示 ${filtered.length} 筆 (總計 ${bookmarks.length} 筆)`;
+
+            // 3. 空狀態
+            if (filtered.length === 0) {
+                const isSearchingOrFiltering = searchQuery || activeCategory !== 'ALL';
+                listEl.innerHTML = `
+                    <div class="bg-white rounded-3xl border border-stone-200/70 p-10 text-center space-y-3 shadow-xs">
+                        <div class="text-4xl select-none">${isSearchingOrFiltering ? '🔍' : '🏷️'}</div>
+                        <p class="text-base font-bold text-ink">${isSearchingOrFiltering ? '找不到符合條件的收藏' : '還沒有任何收藏喔'}</p>
+                        <p class="text-xs text-ink-muted leading-relaxed max-w-xs mx-auto">
+                            ${isSearchingOrFiltering
+                                ? '試試看換個關鍵字，或是切換回「全部」分類看看吧！'
+                                : '點右下角的「+ 新增收藏」，把喜歡的 Threads 貼文存起來吧！'}
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            // 4. 渲染卡片
+            listEl.innerHTML = filtered.map(bm => {
+                const safeUrl = formatUrl(bm.url);
+                const dateStr = formatDate(bm.createdAt);
+                const authorDisplay = bm.author ? (bm.author.startsWith('@') ? bm.author : '@' + bm.author) : '';
+                const tagsHtml = (bm.tags || []).map(tag =>
+                    `<span class="px-2 py-0.5 rounded-md bg-stone-100 text-ink-muted text-[11px]">#${escapeHtml(tag)}</span>`
+                ).join('');
+
+                return `
+                    <article class="bg-white rounded-2xl border ${bm.pinned ? 'border-terracotta/40 ring-1 ring-terracotta/10' : 'border-stone-200/80'} p-4 shadow-xs hover:shadow-sm transition space-y-2.5">
+                        <!-- 分類標籤與操作按鈕 -->
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                ${bm.category ? `<span class="px-2.5 py-0.5 rounded-full bg-beige text-beige-text text-[11px] font-semibold">${escapeHtml(bm.category)}</span>` : ''}
+                                ${bm.subCategory ? `<span class="px-2.5 py-0.5 rounded-full bg-terracotta-light text-terracotta text-[11px] font-semibold">${escapeHtml(bm.subCategory)}</span>` : ''}
+                                ${authorDisplay ? `<span class="text-xs text-ink-subtle font-medium">${escapeHtml(authorDisplay)}</span>` : ''}
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" onclick="togglePin('${bm.id}')" title="${bm.pinned ? '取消置頂' : '打星置頂'}"
+                                    class="w-7 h-7 rounded-lg flex items-center justify-center transition ${bm.pinned ? 'text-amber-500 bg-amber-50' : 'text-stone-300 hover:text-amber-400 hover:bg-stone-50'}">
+                                    ★
+                                </button>
+                                <button type="button" onclick="openBookmarkModal('${bm.id}')" title="編輯"
+                                    class="px-2 py-1 rounded-lg text-xs text-ink-muted hover:text-ink hover:bg-stone-100 transition">
+                                    編輯
+                                </button>
+                                <button type="button" onclick="confirmDeleteBookmark('${bm.id}')" title="刪除"
+                                    class="px-2 py-1 rounded-lg text-xs text-ink-subtle hover:text-red-500 hover:bg-red-50 transition">
+                                    刪除
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 標題與連結 -->
+                        <div>
+                            <h3 class="text-base font-bold text-ink leading-snug break-words">${escapeHtml(bm.title)}</h3>
+                            ${safeUrl ? `
+                                <a href="${escapeAttr(safeUrl)}" target="_blank" rel="noopener noreferrer"
+                                   class="inline-flex items-center gap-1 mt-1 text-xs font-medium text-terracotta hover:underline break-all">
+                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                    前往 Threads 貼文
+                                </a>
+                            ` : ''}
+                        </div>
+
+                        <!-- 筆記摘要 -->
+                        ${bm.notes ? `<p class="text-sm text-ink-muted leading-relaxed whitespace-pre-line break-words bg-cream/70 rounded-xl px-3 py-2">${escapeHtml(bm.notes)}</p>` : ''}
+
+                        <!-- 標籤與日期 -->
+                        <div class="flex items-center justify-between gap-2 pt-1">
+                            <div class="flex flex-wrap gap-1.5">${tagsHtml}</div>
+                            <time class="text-[11px] text-ink-subtle shrink-0">${dateStr}</time>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // ================= 新增 / 編輯收藏邏輯 =================
+        function openBookmarkModal(id = null) {
+            const modal = document.getElementById('bookmarkModal');
+            const titleEl = document.getElementById('bookmarkModalTitle');
+            const form = document.getElementById('bookmarkForm');
+            form.reset();
+
+            const catSelect = document.getElementById('bmCategory');
+            catSelect.innerHTML = `<option value="">未分類</option>` +
+                categories.map(c => `<option value="${escapeAttr(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+
+            if (id) {
+                const bm = bookmarks.find(b => b.id === id);
+                if (!bm) return;
+                titleEl.textContent = '編輯收藏';
+                document.getElementById('bmId').value = bm.id;
+                document.getElementById('bmUrl').value = bm.url || '';
+                document.getElementById('bmTitle').value = bm.title || '';
+                document.getElementById('bmAuthor').value = bm.author || '';
+                catSelect.value = bm.category || '';
+                populateFormSubCategories(bm.category || '', bm.subCategory || '');
+                document.getElementById('bmNotes').value = bm.notes || '';
+                document.getElementById('bmTags').value = (bm.tags || []).join(' ');
+                document.getElementById('bmPinned').checked = !!bm.pinned;
+            } else {
+                titleEl.textContent = '新增收藏';
+                document.getElementById('bmId').value = '';
+                const defaultCat = (activeCategory !== 'ALL' && activeCategory !== 'PINNED') ? activeCategory : (categories[0]?.name || '');
+                catSelect.value = defaultCat;
+                const defaultSub = activeSubCategory !== 'ALL' ? activeSubCategory : '';
+                populateFormSubCategories(defaultCat, defaultSub);
+            }
+
+            modal.classList.remove('modal-hidden');
+        }
+
+        function closeBookmarkModal() {
+            document.getElementById('bookmarkModal').classList.add('modal-hidden');
+        }
+
+        function populateFormSubCategories(mainCatName, selectedSub) {
+            const container = document.getElementById('bmSubCategoryContainer');
+            const subSelect = document.getElementById('bmSubCategory');
+            const catObj = categories.find(c => c.name === mainCatName);
+
+            if (catObj && catObj.subs && catObj.subs.length > 0) {
+                subSelect.innerHTML = `<option value="">不指定子分類</option>` +
+                    catObj.subs.map(s => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join('');
+                subSelect.value = catObj.subs.includes(selectedSub) ? selectedSub : '';
+                container.classList.remove('hidden');
+            } else {
+                subSelect.innerHTML = '';
+                container.classList.add('hidden');
+            }
+        }
+
+        function handleBookmarkSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('bmId').value;
+            const url = document.getElementById('bmUrl').value.trim();
+            const notes = document.getElementById('bmNotes').value.trim();
+            const author = document.getElementById('bmAuthor').value.trim();
+            let title = document.getElementById('bmTitle').value.trim();
+
+            // 若標題留空，自動從影片介紹/筆記擷取，其次為作者或預設名稱
+            if (!title) {
+                title = generateTitleFromText(notes)
+                    || (author ? `${author.startsWith('@') ? author : '@' + author} 的貼文` : '')
+                    || (url ? 'Threads 收藏貼文' : '');
+            }
+
+            if (!title) {
+                showToast('請至少填寫標題、影片介紹或網址其中一項喔');
+                document.getElementById('bmNotes').focus();
+                return;
+            }
+
+            const rawTags = document.getElementById('bmTags').value.trim();
+            const tags = rawTags ? rawTags.split(/[\s,，#]+/).map(t => t.trim()).filter(Boolean) : [];
+            const category = document.getElementById('bmCategory').value;
+            const subCategory = document.getElementById('bmSubCategoryContainer').classList.contains('hidden')
+                ? ''
+                : document.getElementById('bmSubCategory').value;
+
+            const data = {
+                url,
+                title,
+                author,
+                category,
+                subCategory,
+                notes,
+                tags,
+                pinned: document.getElementById('bmPinned').checked
+            };
+
+            if (id) {
+                const idx = bookmarks.findIndex(b => b.id === id);
+                if (idx !== -1) {
+                    bookmarks[idx] = { ...bookmarks[idx], ...data };
+                    showToast('已更新收藏');
+                }
+            } else {
+                bookmarks.unshift({
+                    id: 'bm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    ...data,
+                    createdAt: Date.now()
+                });
+                showToast('已加入收藏庫');
+            }
+
+            saveData();
+            closeBookmarkModal();
+            renderBookmarks();
+        }
+
+        function togglePin(id) {
+            const bm = bookmarks.find(b => b.id === id);
+            if (!bm) return;
+            bm.pinned = !bm.pinned;
+            saveData();
+            renderBookmarks();
+            showToast(bm.pinned ? '已打星置頂' : '已取消置頂');
+        }
+
+        function confirmDeleteBookmark(id) {
+            const bm = bookmarks.find(b => b.id === id);
+            if (!bm) return;
+            openDialog({
+                title: '刪除收藏',
+                message: `確定要刪除「${bm.title}」嗎？此動作無法復原。`,
+                confirmText: '刪除',
+                isDanger: true,
+                onConfirm: () => {
+                    bookmarks = bookmarks.filter(b => b.id !== id);
+                    saveData();
+                    renderBookmarks();
+                    showToast('已刪除收藏');
+                }
+            });
+        }
+
+        // ================= 管理目錄與子分類邏輯 =================
+        function openCategoryModal() {
+            renderCategoryManageList();
+            document.getElementById('categoryModal').classList.remove('modal-hidden');
+        }
+
+        function closeCategoryModal() {
+            document.getElementById('categoryModal').classList.add('modal-hidden');
+        }
+
+        function renderCategoryManageList() {
+            const container = document.getElementById('categoryManageList');
+            if (categories.length === 0) {
+                container.innerHTML = `<p class="text-center text-sm text-ink-muted py-6">目前沒有任何主分類，請從上方新增。</p>`;
+                return;
+            }
+
+            container.innerHTML = categories.map((cat, idx) => {
+                const subsHtml = (cat.subs || []).map((sub, sIdx) => `
+                    <div class="flex items-center justify-between gap-2 bg-white px-3 py-1.5 rounded-xl border border-stone-200/70">
+                        <span class="text-xs font-medium text-ink">${escapeHtml(sub)}</span>
+                        <div class="flex items-center gap-1">
+                            <button type="button" onclick="promptRenameSub(${idx}, ${sIdx})" class="px-2 py-0.5 rounded-lg text-[11px] text-ink-muted hover:bg-stone-100">改名</button>
+                            <button type="button" onclick="confirmDeleteSub(${idx}, ${sIdx})" class="px-2 py-0.5 rounded-lg text-[11px] text-red-500 hover:bg-red-50">刪除</button>
+                        </div>
+                    </div>
+                `).join('');
+
+                return `
+                    <div class="bg-cream/80 rounded-2xl border border-stone-200/80 p-3.5 space-y-2.5">
+                        <!-- 主分類標題與操作 -->
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-sm text-ink">${escapeHtml(cat.name)}</span>
+                            <div class="flex items-center gap-1">
+                                <button type="button" onclick="promptRenameMain(${idx})" class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-xs text-ink-muted hover:text-ink transition">改名</button>
+                                <button type="button" onclick="confirmDeleteMain(${idx})" class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 text-xs text-red-500 hover:bg-red-50 transition">刪除</button>
+                            </div>
+                        </div>
+
+                        <!-- 子分類列表 -->
+                        ${subsHtml ? `<div class="space-y-1.5 pl-2 border-l-2 border-terracotta/30">${subsHtml}</div>` : ''}
+
+                        <!-- 快速新增子分類 -->
+                        <div class="flex gap-1.5 pt-0.5">
+                            <input type="text" id="newSubInput_${idx}" placeholder="在「${escapeAttr(cat.name)}」下新增子分類..."
+                                class="flex-1 px-3 py-1.5 bg-white border border-stone-200 rounded-xl text-xs text-ink focus:outline-none focus:border-terracotta"
+                                onkeydown="if(event.key==='Enter'){event.preventDefault();addSubCategory(${idx});}">
+                            <button type="button" onclick="addSubCategory(${idx})"
+                                class="px-3 py-1.5 rounded-xl bg-beige hover:bg-beige-hover text-beige-text text-xs font-semibold shrink-0 transition">
+                                + 子分類
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function handleAddMainCategory(e) {
+            e.preventDefault();
+            const input = document.getElementById('newMainCatInput');
+            const name = input.value.trim();
+            if (!name) return;
+
+            if (categories.some(c => c.name === name)) {
+                showToast('這個主分類已經存在囉');
+                return;
+            }
+
+            categories.push({ id: 'cat_' + Date.now(), name, subs: [] });
+            input.value = '';
+            saveData();
+            renderCategoryManageList();
+            renderCategoryBars();
+            showToast(`已新增「${name}」`);
+        }
+
+        function promptRenameMain(idx) {
+            const cat = categories[idx];
+            if (!cat) return;
+            openDialog({
+                title: '重新命名主分類',
+                message: `請輸入「${cat.name}」的新名稱（該分類下的收藏會自動更新）：`,
+                inputValue: cat.name,
+                confirmText: '儲存',
+                onConfirm: (newName) => {
+                    const trimmed = (newName || '').trim();
+                    if (!trimmed || trimmed === cat.name) return;
+                    if (categories.some((c, i) => i !== idx && c.name === trimmed)) {
+                        showToast('已有相同名稱的主分類');
+                        return;
+                    }
+                    const oldName = cat.name;
+                    cat.name = trimmed;
+                    bookmarks.forEach(bm => {
+                        if (bm.category === oldName) bm.category = trimmed;
+                    });
+                    if (activeCategory === oldName) activeCategory = trimmed;
+                    saveData();
+                    renderCategoryManageList();
+                    renderAll();
+                    showToast('已更新主分類名稱');
+                }
+            });
+        }
+
+        function confirmDeleteMain(idx) {
+            const cat = categories[idx];
+            if (!cat) return;
+            openDialog({
+                title: '刪除主分類',
+                message: `確定要刪除「${cat.name}」及其所有子分類嗎？原本在此分類的收藏仍會保留，但會變成未分類。`,
+                confirmText: '刪除',
+                isDanger: true,
+                onConfirm: () => {
+                    const oldName = cat.name;
+                    categories.splice(idx, 1);
+                    bookmarks.forEach(bm => {
+                        if (bm.category === oldName) {
+                            bm.category = '';
+                            bm.subCategory = '';
+                        }
+                    });
+                    if (activeCategory === oldName) {
+                        activeCategory = 'ALL';
+                        activeSubCategory = 'ALL';
+                    }
+                    saveData();
+                    renderCategoryManageList();
+                    renderAll();
+                    showToast(`已刪除「${oldName}」`);
+                }
+            });
+        }
+
+        function addSubCategory(catIdx) {
+            const input = document.getElementById(`newSubInput_${catIdx}`);
+            const subName = input.value.trim();
+            const cat = categories[catIdx];
+            if (!subName || !cat) return;
+
+            if (!cat.subs) cat.subs = [];
+            if (cat.subs.includes(subName)) {
+                showToast('這個子分類已經存在囉');
+                return;
+            }
+
+            cat.subs.push(subName);
+            input.value = '';
+            saveData();
+            renderCategoryManageList();
+            renderCategoryBars();
+            showToast(`已新增子分類「${subName}」`);
+        }
+
+        function promptRenameSub(catIdx, subIdx) {
+            const cat = categories[catIdx];
+            const oldSub = cat?.subs?.[subIdx];
+            if (!oldSub) return;
+
+            openDialog({
+                title: '重新命名子分類',
+                message: `請輸入「${cat.name} > ${oldSub}」的新名稱：`,
+                inputValue: oldSub,
+                confirmText: '儲存',
+                onConfirm: (newName) => {
+                    const trimmed = (newName || '').trim();
+                    if (!trimmed || trimmed === oldSub) return;
+                    if (cat.subs.some((s, i) => i !== subIdx && s === trimmed)) {
+                        showToast('已有相同名稱的子分類');
+                        return;
+                    }
+                    cat.subs[subIdx] = trimmed;
+                    bookmarks.forEach(bm => {
+                        if (bm.category === cat.name && bm.subCategory === oldSub) {
+                            bm.subCategory = trimmed;
+                        }
+                    });
+                    if (activeCategory === cat.name && activeSubCategory === oldSub) {
+                        activeSubCategory = trimmed;
+                    }
+                    saveData();
+                    renderCategoryManageList();
+                    renderAll();
+                    showToast('已更新子分類名稱');
+                }
+            });
+        }
+
+        function confirmDeleteSub(catIdx, subIdx) {
+            const cat = categories[catIdx];
+            const oldSub = cat?.subs?.[subIdx];
+            if (!oldSub) return;
+
+            openDialog({
+                title: '刪除子分類',
+                message: `確定要刪除子分類「${oldSub}」嗎？原本的收藏會保留在「${cat.name}」主分類中。`,
+                confirmText: '刪除',
+                isDanger: true,
+                onConfirm: () => {
+                    cat.subs.splice(subIdx, 1);
+                    bookmarks.forEach(bm => {
+                        if (bm.category === cat.name && bm.subCategory === oldSub) {
+                            bm.subCategory = '';
+                        }
+                    });
+                    if (activeCategory === cat.name && activeSubCategory === oldSub) {
+                        activeSubCategory = 'ALL';
+                    }
+                    saveData();
+                    renderCategoryManageList();
+                    renderAll();
+                    showToast(`已刪除子分類「${oldSub}」`);
+                }
+            });
+        }
+
+        // ================= 備份與還原 =================
+        function exportBackup() {
+            const payload = {
+                version: 2,
+                exportedAt: new Date().toISOString(),
+                categories,
+                bookmarks
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateTag = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `threads-vault-backup-${dateTag}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('備份檔案已下載');
+        }
+
+        function handleRestoreFile(e) {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    const importedBms = Array.isArray(parsed) ? parsed : parsed.bookmarks;
+                    const importedCats = Array.isArray(parsed.categories) ? parsed.categories : null;
+
+                    if (!Array.isArray(importedBms)) {
+                        showToast('檔案格式不正確');
+                        return;
+                    }
+
+                    openDialog({
+                        title: '還原備份',
+                        message: `即將匯入 ${importedBms.length} 筆收藏${importedCats ? `與 ${importedCats.length} 個主分類` : ''}，這會覆蓋目前的資料，確定要繼續嗎？`,
+                        confirmText: '確定還原',
+                        onConfirm: () => {
+                            bookmarks = importedBms;
+                            if (importedCats && importedCats.length > 0) {
+                                categories = importedCats;
+                            }
+                            activeCategory = 'ALL';
+                            activeSubCategory = 'ALL';
+                            saveData();
+                            renderAll();
+                            showToast('資料已成功還原');
+                        }
+                    });
+                } catch (err) {
+                    showToast('無法讀取此備份檔案');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // ================= 通用自訂對話框 & Toast =================
+        function openDialog({ title, message, inputValue = null, confirmText = '確定', isDanger = false, onConfirm }) {
+            const modal = document.getElementById('dialogModal');
+            const titleEl = document.getElementById('dialogTitle');
+            const msgEl = document.getElementById('dialogMessage');
+            const inputWrap = document.getElementById('dialogInputWrap');
+            const inputEl = document.getElementById('dialogInput');
+            const cancelBtn = document.getElementById('dialogCancelBtn');
+            const confirmBtn = document.getElementById('dialogConfirmBtn');
+
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+            confirmBtn.textContent = confirmText;
+            confirmBtn.className = `flex-1 py-2.5 rounded-xl font-semibold text-sm transition text-white ${isDanger ? 'bg-red-500 hover:bg-red-600' : 'bg-terracotta hover:bg-terracotta-hover'}`;
+
+            if (inputValue !== null) {
+                inputWrap.classList.remove('hidden');
+                inputEl.value = inputValue;
+                setTimeout(() => inputEl.focus(), 100);
+            } else {
+                inputWrap.classList.add('hidden');
+            }
+
+            const close = () => modal.classList.add('modal-hidden');
+            cancelBtn.onclick = close;
+            confirmBtn.onclick = () => {
+                close();
+                if (onConfirm) onConfirm(inputValue !== null ? inputEl.value : undefined);
+            };
+
+            modal.classList.remove('modal-hidden');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-[-8px]');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-8px]');
+            }, 2200);
+        }
+
+        // ================= 工具函式 =================
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function escapeAttr(str) {
+            return escapeHtml(str).replace(/\\/g, '\\\\');
+        }
+
+        function formatUrl(url) {
+            if (!url) return '';
+            const trimmed = url.trim();
+            if (/^https?:\/\//i.test(trimmed)) return trimmed;
+            return 'https://' + trimmed;
+        }
+
+        function formatDate(ts) {
+            if (!ts) return '';
+            const d = new Date(ts);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}/${m}/${day}`;
+        }
+
+        // 啟動應用程式
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
